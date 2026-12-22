@@ -1,31 +1,42 @@
 import { makeFilm, bolt, drawBolts, clamp, smooth } from './films.js';
 import { makeMoment } from './moments.js';
 import { keys } from './keys.js';
+import { Pass, gatePass } from './pass.js';
+import { entrance } from './home.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 800px)').matches;
 document.documentElement.classList.add('js');
 const lenis = reduced ? null : new Lenis({ lerp: .1 });
-const jump = el => { if (lenis) lenis.scrollTo(el, { duration: 1.4, force: true }); else el.scrollIntoView(); };
+if (reduced) document.documentElement.classList.add('still');
+/* near places glide; far ones fade out and in, so the films in between are never loaded */
+const jump = (el, near) => {
+  const far = Math.abs(el.getBoundingClientRect().top) > innerHeight * 3 && !near, go = () => { if (lenis) lenis.scrollTo(el, { immediate: true, force: true }); else el.scrollIntoView(); };
+  if (reduced) return go(); if (!far) return lenis.scrollTo(el, { duration: 1.4, force: true });
+  document.body.classList.add('out'); setTimeout(() => { go(); setTimeout(() => document.body.classList.remove('out'), 180); }, 280);
+};
 
 /* ---- films: a sticky stage each; scroll drives picture, titles and cards ---- */
 const films = $$('.film').map(sec => {
-  const f = { sec, id: sec.dataset.film, a: sec.classList.contains('film-a'), shown: 0, last: -1, bolts: [], flash: 0, struck: 0 };
+  const f = { sec, id: sec.dataset.film, a: sec.classList.contains('film-a'), at: sec.classList.contains('film-a') && !sec.closest('.flash') ? $('.at', sec.parentElement) : null, shown: 0, last: -1, bolts: [], flash: 0, struck: 0 };
   Object.assign(f, { video: $('video', sec), plate: $('.plate', sec), fx: $('.fx', sec), t1: $('.t1', sec), t2: $('.t2', sec), cards: $$('.card', sec), bar: $('[data-bar]', sec), seq: $('[data-seq]', sec), gauge: $('[data-gauge-n]', sec) });
   const c = $('.pic', sec); if (c) f.scene = makeFilm(f.id, c, small);
   return f;
 });
-const after = f => { const n = films[films.indexOf(f) + 1]; if (n) load(n); }; // the second film loads as soon as the first is in
+const mate = f => { const n = films[films.indexOf(f) - 1]; return n && n.sec.parentElement === f.sec.parentElement ? n : null; };
 const load = f => {
   if (f.loaded) return; f.loaded = true;
-  if (f.scene) { f.scene.load().then(() => { paint(f, true); after(f); }); return; }
+  if (f.scene) { const s = f.scene; s.load().then(() => { if (f.scene === s) paint(f, true); }).catch(() => { f.loaded = false; }); return; }
   // the whole clip is fetched first, so seeking never waits on the network
-  fetch(f.video.dataset.src + (small ? '-m.mp4' : '.mp4')).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => {
-    f.video.addEventListener('loadeddata', () => { f.ready = true; f.video.classList.add('on'); paint(f, true); after(f); }, { once: true });
-    f.video.src = URL.createObjectURL(b); f.video.load();
-  }).catch(() => { f.loaded = false; });
+  const stop = f.stop = new AbortController();
+  fetch(f.video.dataset.src + (small ? '-m.mp4' : '.mp4'), { signal: stop.signal }).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => {
+    if (stop.signal.aborted) return; f.video.onloadeddata = () => { f.ready = true; f.video.classList.add('on'); paint(f, true); }; f.video.src = f.url = URL.createObjectURL(b); f.video.load();
+  }).catch(() => { if (f.stop === stop) f.loaded = false; });
 };
-const near = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && load(films.find(f => f.sec === e.target))), { rootMargin: '250% 0px' });
-films.forEach(f => near.observe(f.sec));
+const drop = f => { // far behind or far ahead: hand the memory back
+  if (!f.loaded) return; f.loaded = false;
+  if (f.scene) { const v = f.scene.keep, c = f.scene.c; if (v) { URL.revokeObjectURL(v.src); v.removeAttribute('src'); v.load(); } c.width = c.height = 1; f.scene = makeFilm(f.id, c, small); return; }
+  f.stop.abort(); f.stop = null; f.ready = false; f.video.classList.remove('on'); if (f.url) { URL.revokeObjectURL(f.url); f.url = null; f.video.removeAttribute('src'); f.video.load(); }
+};
 
 const band = (p, a, b, c, d) => smooth((p - a) / (b - a)) * (1 - smooth((p - c) / (d - c)));
 const set = (el, o, y = 0) => { el.style.opacity = o; el.style.transform = y ? `translate3d(0,${y.toFixed(1)}px,0)` : ''; el.style.visibility = o < .01 ? 'hidden' : 'visible'; };
@@ -35,7 +46,7 @@ const push = { 'wonder-b': 1.5, 'batman-b': 1.45 }; // these open tight on the e
 function paint(f, force) {
   const p = f.shown;
   if (f.ready) { const t = p * (f.video.duration - .06); if (!f.video.seeking && Math.abs(f.video.currentTime - t) > .02) f.video.currentTime = t; }
-  if (small && f.video) { const k = pan[f.id], q = p * (k.length - 1), i = Math.min(k.length - 2, Math.floor(q)); f.video.style.objectPosition = `${k[i] + (k[i + 1] - k[i]) * (q - i)}% 50%`; }
+  if (small && f.video && pan[f.id]) { const k = pan[f.id], q = p * (k.length - 1), i = Math.min(k.length - 2, Math.floor(q)); f.video.style.objectPosition = `${k[i] + (k[i + 1] - k[i]) * (q - i)}% 50%`; }
   if (push[f.id]) { const z = `scale(${(1 + (push[f.id] - 1) * (1 - smooth(p / .4))).toFixed(4)})`; f.video.style.transform = z; f.plate.style.transform = z; }
   if (!force && Math.abs(p - f.last) < .0004) return; f.last = p;
   if (f.a) { const o = 1 - smooth((p - .1) / .05); set(f.t1, o); set(f.t2, smooth((p - .13) / .06)); } // the first line hands over early and the second stays
@@ -79,16 +90,15 @@ if (frame) {
   const move = e => { const b = frame.getBoundingClientRect(); tx = (e.clientX - b.left) / b.width; ty = (e.clientY - b.top) / b.height; if (!over) { x = tx; y = ty; } over = true; };
   frame.addEventListener('pointermove', move); frame.addEventListener('pointerdown', move); frame.addEventListener('pointerleave', () => { over = false; });
   const lens = $('.lens', frame);
-  lensTick = dt => { const k = 1 - Math.exp(-dt / 80); x += (tx - x) * k; y += (ty - y) * k; r += ((over ? .19 : 0) - r) * k; const b = frame.getBoundingClientRect(), l = lens.offsetLeft - lens.offsetWidth / 2;
+  lensTick = dt => { if (gap(frame) > 0) return; const k = 1 - Math.exp(-dt / 80); x += (tx - x) * k; y += (ty - y) * k; r += ((over ? .19 : 0) - r) * k; const b = frame.getBoundingClientRect(), l = lens.offsetLeft - lens.offsetWidth / 2;
     lens.style.setProperty('--x', (x * b.width - l).toFixed(1) + 'px'); lens.style.setProperty('--y', (y * b.height - lens.offsetTop).toFixed(1) + 'px'); lens.style.setProperty('--r', (r * b.width).toFixed(1) + 'px'); };
 }
 $$('[data-write]').forEach(w => { $$('h2, .caps', w).forEach(g => $$('i, li', g.tagName === 'UL' ? g : g).forEach((e, i) => e.style.setProperty('--i', i)));
   new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { w.classList.add('on'); o.disconnect(); } }, { threshold: .25 }).observe(w); });
 
 /* ---- the hands-on scene, the file and the reaction test ---- */
-const moment = $('.moment') && makeMoment($('.moment'), small, reduced);
-const year = $('.year'), born = +year.dataset.year;
-if (!reduced) new IntersectionObserver((e, o) => { if (!e[0].isIntersecting) return; o.disconnect(); const t0 = performance.now(), step = t => { const p = clamp((t - t0) / 1700); year.textContent = Math.round(born + (2026 - born) * Math.pow(1 - p, 4)); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }, { threshold: .4 }).observe(year);
+const moments = $$('.moment').map(m => makeMoment(m, small, reduced)), passes = $$('.pass').map(p => new Pass(p, small, reduced));
+if (!reduced) $$('.year').forEach(year => { const born = +year.dataset.year; new IntersectionObserver((e, o) => { if (!e[0].isIntersecting) return; o.disconnect(); const t0 = performance.now(), step = t => { const p = clamp((t - t0) / 1700); year.textContent = Math.round(born + (2026 - born) * Math.pow(1 - p, 4)); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }, { threshold: .4 }).observe(year); });
 const pad = $('[data-pad]');
 if (pad) {
   const big = $('[data-pad-big]'), sm = $('[data-pad-small]'); let st = 'idle', t0 = 0, timer = 0, best = 0;
@@ -105,23 +115,38 @@ if (pad) {
 }
 
 /* ---- one loop for everything ---- */
-const bar = $('.nav'), links = $$('.nav nav a'), spots = links.map(a => $(a.hash));
+const bar = $('.nav'), gate = $('.gate'), openGate = gatePass(gate, $$('.gate .slat'), reduced), segs = $$('.path i');
+const chapters = $$('.chapter').map(el => { const nav = $(`[data-nav=${el.dataset.chapter}]`), links = $$('a', nav); return { id: el.dataset.chapter, el, nav, links, at: $('.at', el), spots: links.map(a => $(a.hash)) }; });
+/* what is close gets loaded, what is far is let go; checked a few times a second, so a quick flick past a hero loads nothing */
+const gap = el => { const r = el.getBoundingClientRect(); return Math.max(0, r.top - innerHeight, -r.bottom) / innerHeight; };
+function tend() {
+  if (document.body.classList.contains('out')) return;
+  films.forEach(f => { const d = gap(f.sec), m = mate(f); if (d < 2 || (d < 6 && m && (m.ready || (m.scene && m.scene.ready)))) load(f); else if (d > 7) drop(f); });
+  [...moments, ...passes].forEach(m => { const d = gap(m.sec); if (d < 2) m.load(); else if (d > 7) m.drop(); });
+}
+setInterval(tend, 250); tend();
 let last = 0;
 function loop(t) {
   requestAnimationFrame(loop); if (lenis) lenis.raf(t); const dt = Math.min(60, t - last || 16); last = t;
   films.forEach(f => {
     const r = f.sec.getBoundingClientRect(); if (r.bottom < -10 || r.top > innerHeight + 10) return;
-    const span = r.height - innerHeight, p = span > 10 ? clamp(-r.top / span) : .5; f.shown = reduced || Math.abs(p - f.shown) > .5 ? p : f.shown + (p - f.shown) * (1 - Math.exp(-dt / 90)); paint(f);
+    const lead = f.at ? f.at.offsetTop : 0, span = r.height - innerHeight - lead, p = span > 10 ? clamp((-r.top - lead) / span) : .5; // the first film waits while the strips part
+     f.shown = reduced || Math.abs(p - f.shown) > .5 ? p : f.shown + (p - f.shown) * (1 - Math.exp(-dt / 90)); paint(f);
     if (f.scene && f.scene.ready) { size(f.scene.c); f.scene.draw(f.shown, reduced ? 0 : t); }
     if (f.bolts.length || f.flash > .01) {
       const x = f.fx.getContext('2d'), gold = f.id === 'flash-a'; size(f.fx); x.clearRect(0, 0, f.fx.width, f.fx.height); x.fillStyle = gold ? `rgba(255,214,120,${f.flash * .5})` : `rgba(200,212,255,${f.flash * .5})`; x.fillRect(0, 0, f.fx.width, f.fx.height);
       drawBolts(x, f.bolts, gold ? '#ffc84a' : '#8fa8ff', dt); f.bolts = f.bolts.filter(b => b.life > 0); f.flash *= Math.exp(-dt / 110); if (!f.bolts.length && f.flash <= .01) x.clearRect(0, 0, f.fx.width, f.fx.height);
     }
   });
-  let here = 0; spots.forEach((s, i) => { if (s.getBoundingClientRect().top <= innerHeight * .5) here = i; });
-  if (here !== loop.here) { loop.here = here; links.forEach((a, i) => a.toggleAttribute('aria-current', i === here)); }
-  bar.classList.toggle('solid', scrollY > innerHeight * .9);
-  if (moment) moment.tick(t, dt);
+  openGate(); passes.forEach(p => p.draw(size)); moments.forEach(m => m.tick(t, dt));
+  const mid = innerHeight * .5; let now = null; chapters.forEach((c, i) => { const a = c.at.getBoundingClientRect().top, b = c.el.getBoundingClientRect().bottom; if (a <= mid) now = c; segs[i].style.transform = `scaleX(${clamp((mid - a) / (b - a)).toFixed(4)})`; });
+  bar.classList.toggle('away', !now || chapters[0].at.getBoundingClientRect().top > innerHeight * .1);
+  if (now) {
+    if (now !== loop.now) { chapters.forEach(c => { c.nav.hidden = c !== now; }); bar.dataset.hero = now.id; $('[data-place]', bar).textContent = now.nav.dataset.place; $$('.roster .slat').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + now.id)); }
+    let here = 0; now.spots.forEach((s, i) => { if (s.getBoundingClientRect().top <= mid) here = i; }); if (now !== loop.now || here !== loop.here) now.links.forEach((a, i) => a.toggleAttribute('aria-current', i === here)); loop.here = here;
+    bar.classList.toggle('clear', now.id === 'flash' && now.spots[1].getBoundingClientRect().top > innerHeight * .1);
+  }
+  if (now !== loop.now) { loop.now = now; const h = now ? '#' + now.id : ' '; if (location.hash !== h.trim() && !document.body.classList.contains('out')) history.replaceState(history.state, '', now ? h : location.pathname); }
   if (smearTick) smearTick(t, dt); if (lensTick) lensTick(dt);
 }
 requestAnimationFrame(loop);
@@ -130,21 +155,20 @@ requestAnimationFrame(loop);
 const picker = $('.roster');
 $('[data-open]').addEventListener('click', () => { picker.showModal(); if (lenis) lenis.stop(); });
 $('[data-close]').addEventListener('click', () => picker.close()); picker.addEventListener('close', () => { if (lenis) lenis.start(); });
+const visit = (id, near) => { const el = document.getElementById(id); if (!el) return; if (picker.open) picker.close(); if (location.hash !== '#' + id) history.pushState(null, '', id === 'top' ? location.pathname : '#' + id); jump(el, near); };
 document.addEventListener('click', e => {
-  const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-  const h = a.getAttribute('href'); if (h[0] === '#') { const el = $(h); if (el) { e.preventDefault(); jump(el); } return; }
-  if (a.origin !== location.origin || a.target || reduced) return; e.preventDefault(); document.body.classList.add('out'); setTimeout(() => { location.href = a.href; }, 280);
+  const a = e.target.closest('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); visit(a.hash.slice(1), !!a.closest('nav, .mask'));
 });
 /* the trailer player is only built when someone asks for it, and taken away again on close */
 const cinema = $('.cinema');
 if (cinema) {
   $$('[data-play]').forEach(b => b.addEventListener('click', () => {
-    const v = document.createElement('iframe'); v.src = `https://www.youtube-nocookie.com/embed/${b.dataset.play}?autoplay=1&rel=0&playsinline=1`; v.title = b.getAttribute('aria-label'); v.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; v.allowFullscreen = true;
+    const v = document.createElement('iframe'); v.src = `https://www.youtube-nocookie.com/embed/${b.dataset.play}?autoplay=1&rel=0&playsinline=1`; v.title = b.getAttribute('aria-label'); $('a', cinema).href = `https://www.youtube.com/watch?v=${b.dataset.play}`; cinema.setAttribute('aria-label', v.title); v.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; v.allowFullscreen = true;
     $('.screen', cinema).replaceChildren(v); cinema.showModal(); if (lenis) lenis.stop();
   }));
   $('[data-shut]').addEventListener('click', () => cinema.close()); cinema.addEventListener('click', e => { if (e.target === cinema) cinema.close(); });
   cinema.addEventListener('close', () => { $('.screen', cinema).replaceChildren(); if (lenis) lenis.start(); });
 }
-addEventListener('pageshow', e => { if (e.persisted) { document.body.classList.remove('out'); if (picker.open) picker.close(); } });
-keys(() => !(cinema && cinema.open));
-window.__films = films; window.__moment = moment;
+keys(() => !cinema.open && !$('.intro'), id => visit(id));
+if (lenis) lenis.stop(); document.documentElement.classList.add('entering'); entrance(reduced).then(() => { document.documentElement.classList.remove('entering'); if (lenis) lenis.start(); });
+window.__films = films; window.__moments = moments; window.__passes = passes;

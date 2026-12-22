@@ -1,19 +1,16 @@
-/* The entrance: six coloured strokes fold into one mark, it bursts, and the shutters open on the heroes.
-   Plays once per visit; a click or key ends it early. */
+/* The opening. The entrance: six coloured strokes fold into one mark, it bursts, and the shutters open on the heroes.
+   Plays once per visit; a click, key or scroll ends it early. */
 import { bolt, drawBolts, clamp, smooth } from './films.js';
-import { keys } from './keys.js';
-const $ = s => document.querySelector(s), intro = $('.intro'), gate = $('.gate'), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = s => document.querySelector(s), intro = $('.intro'), gate = $('.gate');
 const colors = ['255,74,48', '255,190,60', '255,214,0', '63,224,122', '143,196,232', '143,150,255'];
-document.documentElement.classList.add('js'); keys(() => true);
-let seen = false; try { seen = sessionStorage.getItem('sixfold-in') === '1'; sessionStorage.setItem('sixfold-in', '1'); } catch {}
 
 const BURST = 1.95, OPEN = 3.35, END = 4.15;
-function play() {
+function play(finished) {
   const c = $('.intro canvas'), x = c.getContext('2d'), word = $('.intro p'), sparks = []; let bolts = [], prev = 0, start = 0, done = false, burst = false;
   for (let i = 0; i < 230; i++) { const a = Math.random() * 6.283, v = .15 + Math.pow(Math.random(), 2) * 1.5; sparks.push([Math.cos(a) * v, Math.sin(a) * v, i % 6, .5 + Math.random() * .7]); }
-  const finish = () => { if (done) return; done = true; removeEventListener('pointerdown', early); removeEventListener('keydown', early); gate.classList.add('open'); intro.remove(); };
+  const finish = () => { if (done) return; done = true; ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(e => removeEventListener(e, early)); gate.classList.add('open'); intro.remove(); finished(); };
   const early = () => { if (start) start = Math.min(start, performance.now() - OPEN * 1000); };
-  addEventListener('pointerdown', early); addEventListener('keydown', early);
+  ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(e => addEventListener(e, early, { passive: true }));
   const draw = t => {
     const d = Math.min(devicePixelRatio || 1, 1.5), W = Math.round(innerWidth * d), H = Math.round(innerHeight * d), dt = Math.min(60, Math.max(0, (t - prev) * 1000)); prev = t;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
@@ -53,9 +50,10 @@ function play() {
   const loop = t => { if (done) return; start = start || t; const s = (t - start) / 1000; if (s >= END) { draw(END); finish(); return; } if (s > OPEN) gate.classList.add('open'); draw(s); requestAnimationFrame(loop); };
   if (!window.__hold) document.fonts.ready.then(() => requestAnimationFrame(loop));
 }
-if (seen || reduced) { intro.remove(); gate.classList.add('open'); } else play();
-
-/* the pictures lean a little towards the pointer */
-if (!reduced && matchMedia('(hover: hover)').matches) gate.addEventListener('pointermove', e => gate.style.setProperty('--mx', ((e.clientX / innerWidth - .5) * -26).toFixed(1) + 'px'));
-document.addEventListener('click', e => { const a = e.target.closest('.slat'); if (!a || reduced || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); a.classList.add('chosen'); document.body.classList.add('out'); setTimeout(() => { location.href = a.href; }, 280); });
-addEventListener('pageshow', e => { if (e.persisted) { document.body.classList.remove('out'); document.querySelectorAll('.chosen').forEach(a => a.classList.remove('chosen')); } });
+/* resolves once the way in is clear; someone arriving further down the page skips it */
+export const entrance = reduced => new Promise(done => {
+  let seen = false; try { seen = sessionStorage.getItem('sixfold-in') === '1'; sessionStorage.setItem('sixfold-in', '1'); } catch {}
+  if (seen || reduced || location.hash.length > 1 || scrollY > innerHeight * .5) { intro.remove(); gate.classList.add('open'); done(); } else play(done);
+  /* the pictures lean a little towards the pointer */
+  if (!reduced && matchMedia('(hover: hover)').matches) gate.addEventListener('pointermove', e => gate.style.setProperty('--mx', ((e.clientX / innerWidth - .5) * -26).toFixed(1) + 'px'));
+});

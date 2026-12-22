@@ -12,8 +12,9 @@ class Moment {
     sec.addEventListener('touchmove', e => at(e.touches[0].clientX, e.touches[0].clientY), { passive: true }); // keeps following while the page scrolls
     sec.addEventListener('click', e => { at(e.clientX, e.clientY); this.px = this.tx; this.py = this.ty; if (this.hit) this.hit(this.tx, this.ty); });
     new IntersectionObserver(e => { this.on = e[0].isIntersecting; }).observe(sec);
-    new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); Promise.all(this.src.map(img)).then(l => { this.im = l; }); } }, { rootMargin: '150% 0px' }).observe(sec);
   }
+  load() { if (this.want) return; this.want = true; Promise.all(this.src.map(img)).then(l => { if (this.want) this.im = l; }).catch(() => { this.want = false; }); }
+  drop() { this.want = false; this.im = null; this.c.width = this.c.height = this.buf.width = this.buf.height = 1; }
   /* image rectangle: covers the scene, keeps `focus` in view on tall screens, drifts a little against the pointer */
   fit(im, focus = .5) {
     const { W, H, tall } = this, room = tall ? H * .8 : H, s = Math.max(W / im.width, room / im.height) * 1.05, w = im.width * s, h = im.height * s;
