@@ -49,13 +49,16 @@ img,video,canvas{display:block}a{color:inherit;text-decoration:none}button{font:
 .card footer{display:flex;justify-content:space-between;align-items:baseline;gap:1em;margin-top:.9em;font-size:.82em;color:#d6d6de}.card footer .mono{color:var(--accent);font-size:.62rem;text-align:right;letter-spacing:.1em}
 .film-a .card{right:calc(var(--pad) + .4vw)}.film-a .card:nth-child(1){top:20%}.film-a .card:nth-child(2){top:45%}.film-a .card:nth-child(3){top:auto;bottom:12.5vh}
 .film-b .card{left:calc(var(--pad) + .4vw)}.film-b .card:nth-child(1){top:21%}.film-b .card:nth-child(2){top:42%}.film-b .card:nth-child(3){top:auto;bottom:12.5vh}
-.superman .film-a .card:nth-child(1),.wonder .film-a .card:nth-child(1),.flash .film-a .card:nth-child(1),.adam .film-a .card:nth-child(1){right:41vw}.superman .film-a .mono,.superman .film-a .r2{color:#fff0dc}
-.superman .film-a .card{background:rgba(34,26,24,.5)}
+.wonder .film-a .card:nth-child(1),.flash .film-a .card:nth-child(1),.adam .film-a .card:nth-child(1){right:41vw}.superman .film-a .mono,.superman .film-a .r2{color:#fff0dc}
+.superman .film-a .card{background:rgba(34,26,24,.5)}.superman .film-a .card:nth-child(1){right:calc(var(--pad) + .4vw);top:50%}.superman .film-a .card:nth-child(2){top:63%}
 .superman .film-a .shade{background:linear-gradient(rgba(10,7,9,.6),transparent 24%),linear-gradient(90deg,rgba(4,4,6,.55),transparent 55%),linear-gradient(transparent 55%,rgba(4,4,6,.72))}
 .film-b .plate,.film-b .stage>video{transform-origin:24% 26%}.batman .film-b .plate,.batman .film-b .stage>video{transform-origin:17% 42%}
 .wonder .film-b .shade{background:radial-gradient(62% 80% at 100% 14%,rgba(20,8,0,.86),rgba(20,8,0,.5) 55%,transparent),linear-gradient(transparent 72%,rgba(4,4,6,.6))}
 .batman .film-b .card,.wonder .film-b .card{left:41vw}.wonder .film-b .card{background:rgba(24,12,4,.66)}.wonder .film-b .card:nth-child(1){top:46%}.wonder .film-b .card:nth-child(2){top:58%}
 .batman .film-b .card:nth-child(1){top:44%}.batman .film-b .card:nth-child(2){top:56%}
+.play{justify-self:end;margin-top:1.5em;padding:.7em 1.3em;border:1px solid rgba(255,255,255,.4);border-radius:99px;background:rgba(8,8,12,.45);cursor:pointer;text-shadow:none;transition:background .25s,color .25s}.title .play{color:#fff}.title .play:hover{background:var(--ink);color:#08080a}
+.cinema{width:min(92vw,142vh,1200px);max-width:none;margin:auto;padding:0;border:0;background:none;color:var(--ink);overflow:visible}.cinema::backdrop{background:rgba(3,3,5,.9)}.cinema[open]{animation:in .3s both}
+.screen{aspect-ratio:16/9;background:#000;border:1px solid rgba(255,255,255,.18)}.screen iframe{display:block;width:100%;height:100%;border:0}.cinema p{display:flex;justify-content:space-between;align-items:center;margin-top:1.2em}.cinema a{color:var(--accent)}
 .next{position:absolute;right:calc(var(--pad) + .4vw);bottom:12vh;display:grid;justify-items:end;gap:.7em;opacity:0;visibility:hidden}.next span{color:var(--accent)}
 .next b{padding:.9em 1.7em;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:rgba(130,130,145,.3);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background .25s,color .25s}.next:hover b{background:var(--ink);color:#08080a}
 /* the mask page */
@@ -95,6 +98,7 @@ img,video,canvas{display:block}a{color:inherit;text-decoration:none}button{font:
  .film-a .shade{background:linear-gradient(rgba(4,4,6,.3),transparent 26%,transparent 42%,rgba(4,4,6,.86))}.film-b .shade{background:linear-gradient(rgba(4,4,6,.78),rgba(4,4,6,.3) 40%,transparent 55%,rgba(4,4,6,.55))}
  .title{max-width:calc(100vw - 2*var(--pad) - 8px)}.h{font-size:clamp(2.6rem,13vw,4rem)}.h.big{font-size:clamp(3rem,15.4vw,4.8rem)}.swap .h{font-size:clamp(2.3rem,11.6vw,3.6rem)}.sub,.right .sub{max-width:19rem}
  .card,.film .card:nth-child(n){width:min(76vw,300px)}.film .card.card:nth-child(n){right:auto;left:var(--pad)}.film-a .card.card:nth-child(n){top:47%;bottom:auto;left:auto;right:var(--pad)}
+ .superman .film-a .card.card:nth-child(n){top:calc(var(--nav) + 5vh)}
  .film-b .card:nth-child(n),.batman .film-b .card:nth-child(n),.wonder .film-b .card:nth-child(n){left:var(--pad);top:auto;bottom:13vh}
  .mask-pic{height:78%;transform:translateX(-50%)}.mask::after{height:52%;background:linear-gradient(transparent,#000 62%)}.mask-text{left:var(--pad);right:var(--pad);top:auto;bottom:4vh;transform:none}.mask h1{font-size:clamp(3rem,15vw,4.6rem)}.mask .caps{margin:1.4em 0 1.6em}
  .dual{grid-template-columns:1fr;gap:3rem;padding:4rem var(--pad)}.box,.next b{padding-block:1.15em}

@@ -39,10 +39,9 @@ class Approach extends Film {
     const src = this.vid && this.vid.readyState > 1 ? this.vid : this.bg, sw = src.videoWidth || src.width, sh = src.videoHeight || src.height, s = Math.max(W / sw, H / sh) * (1.02 + p * .08), bw = sw * s, bh = sh * s;
     x.drawImage(src, clamp(W * .5 - bw * (tall ? .7 : .5 + p * .06), W - bw, 0), clamp((H - bh) * (.5 - p * .15), H - bh, 0), bw, bh);
     const e = smooth(p / .96), hx = W * (tall ? .5 : .7) + Math.sin(t / 1700) * W * .004 * (1 - e), hy = H * (.2 + e * (tall ? .16 : .24)) + Math.sin(t / 1100) * H * .008;
-    const fh = H * (tall ? .3 : .38) * Math.pow(o.grow[tall ? 1 : 0], Math.pow(e, 1.25)), k = fh / this.fig.height, sun = o.sun ? smooth((p - .6) / .35) : 0;
+    const fh = H * (tall ? .3 : .38) * Math.pow(o.grow[tall ? 1 : 0], Math.pow(e, 1.25)), k = fh / this.fig.height;
     this.add(() => this.glow(hx, hy + fh * .06, H * (.35 + e * .75), o.back, .3 + e * .35 + this.flash * .4)); this.puffs(p, t, W, H, 0);
-    this.rays(W * .93, H * .4, sun, W, H, t); x.drawImage(this.fig, hx - o.head[0] * k, hy - o.head[1] * k, this.fig.width * k, fh);
-    if (sun) this.add(() => this.glow(W * .93, H * .4, Math.max(W, H) * .4 * sun, '255,170,90', .28 * sun)); // light spills over his shoulder
+    x.drawImage(this.fig, hx - o.head[0] * k, hy - o.head[1] * k, this.fig.width * k, fh);
     this.puffs(p, t, W, H, 1); this.flash *= .9;
   }
 }
@@ -82,7 +81,6 @@ class Still extends Film {
   }
 }
 const films = {
-  'superman-a': (c, s) => new Approach(c, s, { name: 'superman', head: [254, 99], grow: [4.6, 4.6], sun: true, back: '255,180,100', puffs: ['214,170,130', '240,206,172', '176,132,100'] }),
   'superman-b': (c, s) => new Depart(c, s, {}),
   'adam-a': (c, s) => new Approach(c, s, { name: 'adam', head: [1053, 188], grow: [4.4, 4.2], back: '150,160,255', puffs: ['120,96,76', '92,80,92', '164,130,98'] }),
   'adam-b': (c, s) => new Still(c, s, { src: 'img/adam-hood.webp', spot: [.44, .4], bits: 'dust', eye: '110,160,255', eyes: [[.3808, .2622], [.315, .2474]], cam: [[0, .36, .42, 1], [.55, .35, .3, .8], [1, .348, .26, .5]] }),

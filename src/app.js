@@ -28,7 +28,7 @@ films.forEach(f => near.observe(f.sec));
 const band = (p, a, b, c, d) => smooth((p - a) / (b - a)) * (1 - smooth((p - c) / (d - c)));
 const set = (el, o, y = 0) => { el.style.opacity = o; el.style.transform = y ? `translate3d(0,${y.toFixed(1)}px,0)` : ''; el.style.visibility = o < .01 ? 'hidden' : 'visible'; };
 const strikes = { 'adam-a': [.22, .5, .8], 'adam-b': [.12, .4, .72], 'flash-a': [.55] };
-const pan = { 'wonder-a': [75, 85], 'flash-a': [83, 87], 'arrow-a': [73, 72], 'batman-a': [73, 94], 'wonder-b': [17, 27], 'batman-b': [5, 26] }; // phones: keep the hero centred
+const pan = { 'superman-a': [66, 78], 'wonder-a': [75, 85], 'flash-a': [83, 87], 'arrow-a': [73, 72], 'batman-a': [73, 94], 'wonder-b': [17, 27], 'batman-b': [5, 26] }; // phones: keep the hero centred
 const push = { 'wonder-b': 1.5, 'batman-b': 1.45 }; // these open tight on the eyes, then ease back to the full frame
 function paint(f, force) {
   const p = f.shown;
@@ -112,8 +112,18 @@ $('[data-close]').addEventListener('click', () => picker.close()); picker.addEve
 document.addEventListener('click', e => {
   const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
   const h = a.getAttribute('href'); if (h[0] === '#') { const el = $(h); if (el) { e.preventDefault(); jump(el); } return; }
-  if (a.origin !== location.origin || reduced) return; e.preventDefault(); document.body.classList.add('out'); setTimeout(() => { location.href = a.href; }, 280);
+  if (a.origin !== location.origin || a.target || reduced) return; e.preventDefault(); document.body.classList.add('out'); setTimeout(() => { location.href = a.href; }, 280);
 });
+/* the trailer player is only built when someone asks for it, and taken away again on close */
+const cinema = $('.cinema');
+if (cinema) {
+  $$('[data-play]').forEach(b => b.addEventListener('click', () => {
+    const v = document.createElement('iframe'); v.src = `https://www.youtube-nocookie.com/embed/${b.dataset.play}?autoplay=1&rel=0&playsinline=1`; v.title = b.getAttribute('aria-label'); v.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; v.allowFullscreen = true;
+    $('.screen', cinema).replaceChildren(v); cinema.showModal(); if (lenis) lenis.stop();
+  }));
+  $('[data-shut]').addEventListener('click', () => cinema.close()); cinema.addEventListener('click', e => { if (e.target === cinema) cinema.close(); });
+  cinema.addEventListener('close', () => { $('.screen', cinema).replaceChildren(); if (lenis) lenis.start(); });
+}
 addEventListener('pageshow', e => { if (e.persisted) { document.body.classList.remove('out'); if (picker.open) picker.close(); } });
 addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'f' || e.metaKey || e.ctrlKey || e.altKey) return; const d = document, r = d.documentElement; if (d.fullscreenElement) d.exitFullscreen(); else if (r.requestFullscreen) r.requestFullscreen().catch(() => {}); });
 window.__films = films;
