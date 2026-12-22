@@ -46,17 +46,21 @@ class Approach extends Film {
   }
 }
 
-/* Superman, second film: the cape fills the screen, then he is a spark on the horizon */
+/* Superman, second film: he leaves, becomes a spark on the horizon, and the light brings him back facing us */
 class Depart extends Film {
-  async load() { this.cl = Array.from({ length: 12 }, (_, i) => ({ a: rnd() * 6.28, r: .35 + rnd() * .8, z: i / 12, s: .7 + rnd() * .7, k: i % 3 })); this.sprites = ['58,66,92', '104,96,112', '34,40,60'].map(puff); [this.bg, this.fig] = await Promise.all([img('img/superman-dusk.webp'), img('img/superman-figure.webp')]); this.ready = true; }
-  draw(p, t) {
+  constructor(c, small, o) { super(c, small, o); this.front = new Still(c, small, o); }
+  async load() { this.cl = Array.from({ length: 12 }, (_, i) => ({ a: rnd() * 6.28, r: .35 + rnd() * .8, z: i / 12, s: .7 + rnd() * .7, k: i % 3 })); this.sprites = ['58,66,92', '104,96,112', '34,40,60'].map(puff); [this.bg, this.fig] = await Promise.all([img('img/superman-dusk.webp'), img('img/superman-figure.webp'), this.front.load()]); this.ready = true; }
+  draw(at, t) {
+    const p = Math.min(1, at / .56), back = smooth((at - .54) / .07);
     const { c, x } = this, W = c.width, H = c.height, tall = W < H; if (!W) return; const s = Math.max(W / this.bg.width, H / this.bg.height) * (1.2 - p * .16), bw = this.bg.width * s, bh = this.bg.height * s;
     x.drawImage(this.bg, (W - bw) * .5, (H - bh) * .5, bw, bh); const e = smooth(p / .86), sx = W * (tall ? .5 : .56), sy = H * (tall ? .5 : .44), go = smooth((p - .8) / .14);
     this.rays(sx, sy, .4 + .22 * e - .12 * go, W, H, t); this.puffs(p, t, W, H, 0, -1);
     const hx = mix(W * (tall ? .5 : .43), sx, e) + Math.sin(t / 1500) * W * .003, hy = mix(H * .36, sy - H * .05, e) + Math.sin(t / 1000) * H * .005, fh = H * 2.5 * Math.pow(.05, Math.pow(e, .8)) * (1 - go * .8), k = fh / this.fig.height;
     x.globalAlpha = 1 - smooth((p - .86) / .08); x.drawImage(this.fig, hx - 254 * k, hy - 99 * k, this.fig.width * k, fh); x.globalAlpha = 1;
     if (go > 0) this.add(() => { const f = Math.sin(go * Math.PI * .5), l = W * .5 * f, g = x.createLinearGradient(sx - l, 0, sx + l, 0); g.addColorStop(0, 'rgba(255,200,140,0)'); g.addColorStop(.5, `rgba(255,240,215,${.85 * f})`); g.addColorStop(1, 'rgba(255,200,140,0)'); x.fillStyle = g; x.fillRect(sx - l, sy - H * .0016, l * 2, H * .0032); this.glow(sx, sy, H * .11 * f, '255,244,225', .8 * f); });
-    this.puffs(p, t, W, H, 1, -1);
+    this.puffs(p, t, W, H, 1, -1); if (at < .46) return;
+    if (back > 0) { x.globalAlpha = back; this.front.draw(clamp((at - .54) / .46), t); x.globalAlpha = 1; }
+    const burst = smooth((at - .47) / .08) * (1 - smooth((at - .56) / .12)); this.add(() => this.glow(mix(sx, W * (tall ? .5 : .3), back), mix(sy, H * .4, back), Math.max(W, H) * 1.5 * burst, '255,226,178', burst * .8));
   }
 }
 
@@ -72,7 +76,7 @@ class Still extends Film {
     if (tall) { x.fillStyle = '#050608'; x.fillRect(0, 0, W, H); }
     x.drawImage(im, ox, oy, w, h);
     if (oy > 0) { const g = x.createLinearGradient(0, oy, 0, oy + H * .2); g.addColorStop(0, '#050608'); g.addColorStop(1, 'rgba(5,6,8,0)'); x.fillStyle = g; x.fillRect(0, oy - 1, W, H * .2 + 1); } // phones: title sits above the face
-    if (o.eyes) { const g = smooth((p - .3) / .25) * (.9 + .1 * Math.sin(t / 45) * Math.sin(t / 130)) + this.flash * .25, u = h / 1440; if (g > 0) this.add(() => o.eyes.forEach(([a, b]) => { const [px, py] = P(a, b), z = 1 + smooth((p - .7) / .3) * .7; this.glow(px, py, 190 * u * z, o.eye, Math.min(1, g * .75)); this.glow(px, py, 44 * u * z, '235,244,255', Math.min(1, g)); x.save(); x.translate(px, py); x.scale(1, .16); this.glow(0, 0, 330 * u * z, o.eye, Math.min(1, g * .8)); x.restore(); })); }
+    if (o.eyes) { const g = smooth((p - .3) / .25) * (.9 + .1 * Math.sin(t / 45) * Math.sin(t / 130)) + this.flash * .25, u = h / 1440 * (o.reach || 1); if (g > 0) this.add(() => o.eyes.forEach(([a, b]) => { const [px, py] = P(a, b), z = 1 + smooth((p - .7) / .3) * .7; this.glow(px, py, 190 * u * z, o.eye, Math.min(1, g * .75)); this.glow(px, py, 44 * u * z, o.core || '235,244,255', Math.min(1, g)); x.save(); x.translate(px, py); x.scale(1, .16); this.glow(0, 0, 330 * u * z, o.eye, Math.min(1, g * .8)); x.restore(); })); }
     if (o.release && p > .84) { const q = smooth((p - .84) / .1), [px, py] = P(...o.release); this.add(() => { const l = W * q, g = x.createLinearGradient(px - l, 0, px + W * .05, 0); g.addColorStop(0, 'rgba(120,255,170,0)'); g.addColorStop(1, `rgba(220,255,230,${.9 * (1 - smooth((p - .94) / .06) * .6)})`); x.fillStyle = g; x.fillRect(px - l, py - H * .002, l + W * .05, H * .004); this.glow(px, py, H * .22 * q, '150,255,190', .8 * q); }); }
     const B = o.bits, S = H / 900; if (B) this.add(() => this.bits.forEach(([a, b, z, r]) => {
       if (B === 'rain') { const yy = ((b + t / 520 * z + p * 1.5) % 1) * 1.2 - .1, xx = (a + yy * .06) % 1; x.strokeStyle = `rgba(170,200,225,${.2 * z})`; x.lineWidth = 1.1 * S; x.beginPath(); x.moveTo(xx * W, yy * H); x.lineTo(xx * W + 3 * S, yy * H + 46 * z * S); x.stroke(); }
@@ -81,7 +85,7 @@ class Still extends Film {
   }
 }
 const films = {
-  'superman-b': (c, s) => new Depart(c, s, {}),
+  'superman-b': (c, s) => new Depart(c, s, { src: 'img/superman-front.webp', spot: [.3, .44], reach: .5, eye: '255,38,16', core: '255,190,150', eyes: [[.321, .242], [.275, .242]], cam: [[0, .298, .45, 1], [1, .298, .28, .68]] }),
   'adam-a': (c, s) => new Approach(c, s, { name: 'adam', head: [1053, 188], grow: [4.4, 4.2], back: '150,160,255', puffs: ['120,96,76', '92,80,92', '164,130,98'] }),
   'adam-b': (c, s) => new Still(c, s, { src: 'img/adam-hood.webp', spot: [.44, .4], bits: 'dust', eye: '110,160,255', eyes: [[.3808, .2622], [.315, .2474]], cam: [[0, .36, .42, 1], [.55, .35, .3, .8], [1, .348, .26, .5]] }),
   'arrow-b': (c, s) => new Still(c, s, { src: 'img/arrow-b.webp', spot: [.42, .46], bits: 'rain', release: [.055, .37], cam: [[0, .345, .32, .5], [.35, .345, .33, .44], [.78, .16, .38, .46], [1, .2, .4, .94]] })

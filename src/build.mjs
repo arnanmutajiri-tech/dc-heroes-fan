@@ -8,7 +8,7 @@ const css = hash('style.css'), js = hash('js/app.js');
 const url = h => h === heroes[0] ? './' : h.id;
 const title = (t,c,tag) => `<${tag} class="${c}">${t.filter(Boolean).map((l,i,a)=>`<span${i===a.length-1?' class="hot"':''}>${l}</span>`).join(' ')}</${tag}>`;
 const brackets = '<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>';
-const alt = { superman:['','Superman leaving across a dusk sky'], adam:['Black Adam walking out of a desert storm','A hooded figure in a storm with two glowing eyes'], wonder:['','Wonder Woman close up, bracers crossed and sparking'], arrow:['','Green Arrow at full draw'], batman:['','Batman close up in the rain'] };
+const alt = { superman:['','Superman flies off across a dusk sky, then returns in silhouette against the sun, eyes glowing red'], adam:['Black Adam walking out of a desert storm','A hooded figure in a storm with two glowing eyes'], wonder:['','Wonder Woman close up, bracers crossed and sparking'], arrow:['','Green Arrow at full draw'], batman:['','Batman close up in the rain'] };
 
 // official trailers, from Warner Bros.' own YouTube channel; heroes without one get no button
 const play = h => h.trailer ? `<button type="button" class="play mono" data-play="${h.trailer[0]}" aria-label="Watch the official ${h.trailer[1]} trailer">▶ Official trailer</button>` : '';
