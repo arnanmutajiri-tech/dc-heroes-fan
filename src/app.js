@@ -1,25 +1,15 @@
-import { initKit } from './kit.js';
-import { Superman, Adam, bolt, drawBolts } from './films.js';
+import { makeFilm, bolt, drawBolts, clamp, smooth } from './films.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-gsap.registerPlugin(ScrollTrigger);
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const small = matchMedia('(max-width: 800px)').matches;
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-let lenis = null;
-if (!reduced) {
-  lenis = new Lenis({ lerp: .1 }); lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
-}
-const kit = initKit({ lenis: () => lenis, topLabel: 'SIXFOLD', magnetic: '.brand, .pad' });
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 800px)').matches;
+document.documentElement.classList.add('js');
+const lenis = reduced ? null : new Lenis({ lerp: .1 });
+const jump = el => { if (lenis) lenis.scrollTo(el, { duration: 1.4, force: true }); else el.scrollIntoView(); };
 
-/* ---- films: one sticky stage per hero, progress drives picture, titles and notes ---- */
-const visible = new Set();
+/* ---- films: a sticky stage each; scroll drives picture, titles and cards ---- */
 const films = $$('.film').map(sec => {
-  const f = { sec, id: sec.dataset.film, p: 0, shown: 0, bolts: [], flash: 0, struck: 0 };
-  f.video = $('video', sec); f.fx = $('.fx', sec); f.t1 = $('.t1', sec); f.t2 = $('.t2', sec); f.notes = $$('.note', sec);
-  f.bar = $('[data-bar]', sec); f.frame = $('[data-frame]', sec); f.stage = $('.stage', sec);
-  f.accent = getComputedStyle(sec).getPropertyValue('--accent').trim();
-  if (!f.video) f.scene = f.id === 'superman' ? new Superman($('.stage > canvas:not(.fx)', sec), small) : new Adam($('.stage > canvas:not(.fx)', sec), small);
+  const f = { sec, id: sec.dataset.film, a: sec.classList.contains('film-a'), shown: 0, last: -1, bolts: [], flash: 0, struck: 0 };
+  Object.assign(f, { video: $('video', sec), fx: $('.fx', sec), t1: $('.t1', sec), t2: $('.t2', sec), cards: $$('.card', sec), bar: $('[data-bar]', sec), seq: $('[data-seq]', sec), gauge: $('[data-gauge-n]', sec), next: $('.next', sec) });
+  const c = $('.pic', sec); if (c) f.scene = makeFilm(f.id, c, small);
   return f;
 });
 const load = f => {
@@ -27,111 +17,100 @@ const load = f => {
   if (f.scene) { f.scene.load().then(() => paint(f, true)); return; }
   // the whole clip is fetched first, so seeking never waits on the network
   fetch(f.video.dataset.src + (small ? '-m.mp4' : '.mp4')).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => {
-    f.video.src = URL.createObjectURL(b);
     f.video.addEventListener('loadeddata', () => { f.ready = true; f.video.classList.add('on'); paint(f, true); }, { once: true });
-    f.video.load();
+    f.video.src = URL.createObjectURL(b); f.video.load();
   }).catch(() => { f.loaded = false; });
 };
-const near = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && load(films.find(f => f.sec === e.target))), { rootMargin: '150% 0px' });
-const onscreen = new IntersectionObserver(es => es.forEach(e => { const f = films.find(f => f.sec === e.target); e.isIntersecting ? visible.add(f) : visible.delete(f); }));
-films.forEach(f => { near.observe(f.sec); onscreen.observe(f.sec); });
+const near = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && load(films.find(f => f.sec === e.target))), { rootMargin: '400% 0px' });
+films.forEach(f => near.observe(f.sec));
 
-const band = (p, a, b, c, d) => clamp((p - a) / (b - a)) * (1 - clamp((p - c) / (d - c)));
-const set = (el, o, y) => { el.style.opacity = o; el.style.transform = `translate3d(0,${y}px,0)`; el.style.visibility = o < .01 ? 'hidden' : 'visible'; };
+const band = (p, a, b, c, d) => smooth((p - a) / (b - a)) * (1 - smooth((p - c) / (d - c)));
+const set = (el, o, y = 0) => { el.style.opacity = o; el.style.transform = y ? `translate3d(0,${y.toFixed(1)}px,0)` : ''; el.style.visibility = o < .01 ? 'hidden' : 'visible'; };
+const strikes = { 'adam-a': [.22, .5, .8], 'adam-b': [.12, .4, .72], 'batman-b': [.2, .62], 'flash-a': [.55] };
+const pan = { 'wonder-a': [75, 85], 'flash-a': [83, 87], 'arrow-a': [73, 72], 'batman-a': [73, 94] }; // phones: keep the hero centred
 function paint(f, force) {
   const p = f.shown;
-  if (f.ready) {
-    const t = p * (f.video.duration - .06);
-    if (!f.video.seeking && Math.abs(f.video.currentTime - t) > .02) f.video.currentTime = t;
-  }
-  if (!force && Math.abs(p - f.last) < .0004) return;
-  f.last = p;
-  const a = band(p, -.2, -.1, .3, .4), b = band(p, .52, .62, 2, 3);
-  set(f.t1, a, (1 - a) * -40); set(f.t2, b, (1 - b) * 50);
-  const w = [[.1, .16, .28, .34], [.38, .44, .56, .62], [.68, .74, .92, .98]];
-  f.notes.forEach((n, i) => { const o = band(p, ...w[i]); set(n, o, (w[i][1] + .06 - p) * 260); });
-  f.bar.style.transform = `scaleX(${p})`; f.frame.textContent = String(1 + Math.round(p * 191)).padStart(3, '0');
-  if (f.id === 'flash' && p > .55 && f.struck < .55) strike(f, null, null, true);
-  if (f.id === 'adam') [.2, .54, .8].forEach(m => { if (p > m && f.struck < m) strike(f); });
-  f.struck = p;
+  if (f.ready) { const t = p * (f.video.duration - .06); if (!f.video.seeking && Math.abs(f.video.currentTime - t) > .02) f.video.currentTime = t; }
+  if (small && f.video) { const [a, b] = pan[f.id]; f.video.style.objectPosition = `${a + (b - a) * p}% 50%`; }
+  if (!force && Math.abs(p - f.last) < .0004) return; f.last = p;
+  if (f.a) { const o = 1 - smooth((p - .1) / .05); set(f.t1, o); set(f.t2, smooth((p - .13) / .06)); } // the first line hands over early and the second stays
+  else { const o = smooth((p - .62) / .07); set(f.t1, 1 - o); set(f.t2, o); }
+  const w = f.a ? [[.14, .19, .32, .37], [.42, .47, .6, .65], [.71, .76, .93, .97]] : [[.12, .17, .3, .35], [.39, .44, .57, .62], [.67, .72, .86, .9]];
+  f.cards.forEach((n, i) => { const o = band(p, ...w[i]); set(n, o, (1 - o) * (p < w[i][1] ? 18 : -18)); });
+  if (f.next) set(f.next, smooth((p - .9) / .06));
+  f.bar.style.transform = `scaleX(${p})`; f.seq.textContent = String(1 + Math.round(p * 191)).padStart(3, '0');
+  if (f.gauge) f.gauge.textContent = (98.2 - p * 37 + Math.sin(p * 40) * .8).toFixed(1);
+  (strikes[f.id] || []).forEach(m => { if (p > m && f.struck < m) strike(f, f.id === 'flash-a'); }); f.struck = p;
 }
 function size(c) { const d = Math.min(devicePixelRatio || 1, small ? 1.25 : 1.5), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }
-function strike(f, x, y, across) {
-  if (reduced) return;
-  size(f.fx); const W = f.fx.width, H = f.fx.height;
+function strike(f, across) {
+  if (reduced) return; size(f.fx); const W = f.fx.width, H = f.fx.height;
   if (across) for (let i = 0; i < 3; i++) f.bolts.push(bolt(-20, H * (.3 + i * .16), W + 20, H * (.35 + i * .13), 1));
-  else { x = x == null ? W * (.25 + Math.random() * .6) : x; y = y == null ? H * .75 : y; f.bolts.push(bolt(x + (Math.random() - .5) * W * .25, -10, x, y, 1)); }
-  f.flash = across ? .55 : .8; if (f.scene) f.scene.flash = 1;
+  else { const x = W * (f.id === 'batman-b' ? .55 + Math.random() * .1 : .1 + Math.random() * .45); f.bolts.push(bolt(x + (Math.random() - .5) * W * .2, -10, x, H * .8, 1)); }
+  f.flash = .5; if (f.scene) f.scene.flash = 1;
 }
-$('.adam .stage').addEventListener('click', e => { const f = films.find(f => f.id === 'adam'), r = f.fx.getBoundingClientRect(), k = f.fx.width / r.width; strike(f, (e.clientX - r.left) * k, (e.clientY - r.top) * k); });
 
-function frame(t, dt) {
-  visible.forEach(f => {
-    const r = f.sec.getBoundingClientRect(), span = r.height - innerHeight;
-    f.p = span > 10 ? clamp(-r.top / span) : .5;
-    const jump = Math.abs(f.p - f.shown) > .5;
-    f.shown = reduced || jump ? f.p : f.shown + (f.p - f.shown) * (1 - Math.exp(-dt / 90));
-    paint(f);
-    if (f.scene && f.scene.ready && r.top < innerHeight && r.bottom > 0) { size(f.scene.c); f.scene.draw(f.shown, reduced ? 0 : t); }
+/* ---- mask: the pointer smears the mask away and it grows back ---- */
+const smear = $('[data-smear]'); let smearTick = null;
+if (smear) {
+  const c = $('canvas', smear), x = c.getContext('2d'), m = document.createElement('canvas'), k = m.getContext('2d'), under = new Image();
+  c.width = small ? 1024 : 1600; c.height = c.width * 9 / 16; m.width = 480; m.height = 270; under.src = c.dataset.under;
+  let tx = .5, ty = .35, px = .5, py = .35, used = 0, on = true; new IntersectionObserver(e => { on = e[0].isIntersecting; }).observe(smear);
+  const move = e => { const r = smear.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width; ty = (e.clientY - r.top) / r.height; if (performance.now() - used > 2600) { px = tx; py = ty; } used = performance.now(); };
+  smear.parentElement.addEventListener('pointermove', move); smear.parentElement.addEventListener('pointerdown', move);
+  const dab = (a, b, r) => { const g = k.createRadialGradient(a, b, 0, a, b, r); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.55, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); k.fillStyle = g; k.fillRect(a - r, b - r, r * 2, r * 2); };
+  smearTick = (t, dt) => {
+    if (!on || !under.complete || !under.naturalWidth) return; const idle = performance.now() - used > 2600;
+    if (idle && !reduced) { tx = .5 + .085 * Math.sin(t / 1100); ty = .36 + .13 * Math.sin(t / 1700); }
+    k.globalCompositeOperation = 'destination-out'; k.fillStyle = `rgba(0,0,0,${1 - Math.exp(-dt / 420)})`; k.fillRect(0, 0, 480, 270); k.globalCompositeOperation = 'source-over';
+    const e = 1 - Math.exp(-dt / 70), qx = px, qy = py; px += (tx - px) * e; py += (ty - py) * e; const n = Math.ceil(Math.hypot((px - qx) * 480, (py - qy) * 270) / 8) + 1;
+    for (let i = 1; i <= n; i++) dab((qx + (px - qx) * i / n) * 480, (qy + (py - qy) * i / n) * 270, idle ? 34 : 42);
+    x.globalCompositeOperation = 'copy'; x.drawImage(m, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-in'; x.drawImage(under, 0, 0, c.width, c.height);
+  };
+}
+/* ---- portrait: a clean round lens that shows the mask in colour ---- */
+const frame = $('[data-lens]'); let lensTick = null;
+if (frame) {
+  let x = .5, y = .3, tx = .5, ty = .3, r = 0, over = false;
+  const move = e => { const b = frame.getBoundingClientRect(); tx = (e.clientX - b.left) / b.width; ty = (e.clientY - b.top) / b.height; if (!over) { x = tx; y = ty; } over = true; };
+  frame.addEventListener('pointermove', move); frame.addEventListener('pointerdown', move); frame.addEventListener('pointerleave', () => { over = false; });
+  const lens = $('.lens', frame);
+  lensTick = dt => { const k = 1 - Math.exp(-dt / 80); x += (tx - x) * k; y += (ty - y) * k; r += ((over ? .19 : 0) - r) * k; const b = frame.getBoundingClientRect(), l = lens.offsetLeft - lens.offsetWidth / 2;
+    lens.style.setProperty('--x', (x * b.width - l).toFixed(1) + 'px'); lens.style.setProperty('--y', (y * b.height - lens.offsetTop).toFixed(1) + 'px'); lens.style.setProperty('--r', (r * b.width).toFixed(1) + 'px'); };
+}
+$$('[data-write]').forEach(w => { $$('h2, .caps', w).forEach(g => $$('i, li', g.tagName === 'UL' ? g : g).forEach((e, i) => e.style.setProperty('--i', i)));
+  new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { w.classList.add('on'); o.disconnect(); } }, { threshold: .25 }).observe(w); });
+
+/* ---- one loop for everything ---- */
+const links = $$('.nav nav a');
+let last = 0;
+function loop(t) {
+  requestAnimationFrame(loop); if (lenis) lenis.raf(t); const dt = Math.min(60, t - last || 16); last = t; let here = '';
+  films.forEach(f => {
+    const r = f.sec.getBoundingClientRect(); if (r.bottom < -10 || r.top > innerHeight + 10) return;
+    if (r.top <= innerHeight * .5) here = f.sec.id;
+    const span = r.height - innerHeight, p = span > 10 ? clamp(-r.top / span) : .5; f.shown = reduced || Math.abs(p - f.shown) > .5 ? p : f.shown + (p - f.shown) * (1 - Math.exp(-dt / 90)); paint(f);
+    if (f.scene && f.scene.ready) { size(f.scene.c); f.scene.draw(f.shown, reduced ? 0 : t); }
     if (f.bolts.length || f.flash > .01) {
-      const x = f.fx.getContext('2d'); size(f.fx); x.clearRect(0, 0, f.fx.width, f.fx.height);
-      x.fillStyle = f.id === 'flash' ? `rgba(255,214,120,${f.flash * .5})` : `rgba(200,212,255,${f.flash * .55})`; x.fillRect(0, 0, f.fx.width, f.fx.height);
-      drawBolts(x, f.bolts, f.id === 'flash' ? '#ffc84a' : '#8fa8ff', dt); f.bolts = f.bolts.filter(b => b.life > 0); f.flash *= Math.exp(-dt / 110);
-      if (!f.bolts.length && f.flash <= .01) x.clearRect(0, 0, f.fx.width, f.fx.height);
+      const x = f.fx.getContext('2d'), gold = f.id === 'flash-a'; size(f.fx); x.clearRect(0, 0, f.fx.width, f.fx.height); x.fillStyle = gold ? `rgba(255,214,120,${f.flash * .5})` : `rgba(200,212,255,${f.flash * .5})`; x.fillRect(0, 0, f.fx.width, f.fx.height);
+      drawBolts(x, f.bolts, gold ? '#ffc84a' : '#8fa8ff', dt); f.bolts = f.bolts.filter(b => b.life > 0); f.flash *= Math.exp(-dt / 110); if (!f.bolts.length && f.flash <= .01) x.clearRect(0, 0, f.fx.width, f.fx.height);
     }
   });
-  rv.forEach(v => v.live && v.tick(t, dt));
+  if (!here && frame) here = $('#about').getBoundingClientRect().top < innerHeight * .5 ? 'about' : 'home';
+  if (here !== loop.here) { loop.here = here; links.forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + here)); }
+  if (smearTick) smearTick(t, dt); if (lensTick) lensTick(dt);
 }
+requestAnimationFrame(loop);
 
-/* ---- reveals: an eased light follows the pointer, and wanders on its own until used ---- */
-const rv = $$('[data-reveal]').map(sec => {
-  const st = $('.rv-stage', sec), v = { live: false, x: .5, y: .4, tx: .5, ty: .4, r: 0, used: 0 };
-  const move = e => { const b = st.getBoundingClientRect(); v.tx = (e.clientX - b.left) / b.width; v.ty = (e.clientY - b.top) / b.height; v.used = performance.now(); };
-  st.addEventListener('pointermove', move); st.addEventListener('pointerdown', move);
-  new IntersectionObserver(e => { v.live = e[0].isIntersecting; }).observe(sec);
-  v.tick = (t, dt) => {
-    if (!v.used || performance.now() - v.used > 3500) { const c = sec.classList.contains('dark') ? .74 : .5; v.tx = c + (small ? .22 : .16) * Math.sin(t / 1300); v.ty = .42 + .2 * Math.sin(t / 900); }
-    const k = 1 - Math.exp(-dt / 110), px = v.x, py = v.y; v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k;
-    const sp = Math.min(1, Math.hypot(v.x - px, v.y - py) * 25); v.r += ((1 + sp * .35) - v.r) * .1;
-    st.style.setProperty('--x', (v.x * 100).toFixed(2) + '%'); st.style.setProperty('--y', (v.y * 100).toFixed(2) + '%'); st.style.setProperty('--r', v.r.toFixed(3));
-  };
-  if (reduced) { st.style.setProperty('--x', '50%'); st.style.setProperty('--y', '40%'); st.style.setProperty('--r', 1); }
-  return v;
+/* ---- links, hero picker, page change, F for full view ---- */
+const picker = $('.roster');
+$('[data-open]').addEventListener('click', () => { picker.showModal(); if (lenis) lenis.stop(); });
+$('[data-close]').addEventListener('click', () => picker.close()); picker.addEventListener('close', () => { if (lenis) lenis.start(); });
+document.addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  const h = a.getAttribute('href'); if (h[0] === '#') { const el = $(h); if (el) { e.preventDefault(); jump(el); } return; }
+  if (a.origin !== location.origin || reduced) return; e.preventDefault(); document.body.classList.add('out'); setTimeout(() => { location.href = a.href; }, 280);
 });
-
-if (reduced) { films.forEach(f => { load(f); f.shown = .45; }); }
-let lastT = 0; gsap.ticker.add(time => { const t = time * 1000, dt = Math.min(60, t - lastT || 16); lastT = t; frame(t, dt); });
-
-/* ---- colour and dock follow the hero on screen ---- */
-const dock = $$('[data-dock]'), root = document.documentElement;
-const setHero = i => { dock.forEach((d, j) => d.toggleAttribute('aria-current', j === i)); const c = i < 0 ? '#ff4b3a' : getComputedStyle($$('.chapter')[i]).getPropertyValue('--accent').trim(); root.style.setProperty('--kit-accent', c); };
-$$('.chapter').forEach((c, i) => ScrollTrigger.create({ trigger: c, start: 'top 50%', end: 'bottom 50%', onToggle: s => { if (s.isActive) setHero(i); else if (!$$('.chapter').some((x) => { const r = x.getBoundingClientRect(); return r.top < innerHeight / 2 && r.bottom > innerHeight / 2; })) setHero(-1); } }));
-addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || !/^[1-6]$/.test(e.key)) return;
-  const c = $$('.chapter')[e.key - 1]; kit.jump(c, c.getAttribute('aria-label'));
-});
-
-/* ---- hero files ---- */
-if (!reduced) $$('.file').forEach(sec => {
-  gsap.from($$('.file-l > *, .file-r > *, .game', sec), { y: 50, opacity: 0, duration: .9, stagger: .07, ease: 'power3.out', scrollTrigger: { trigger: sec, start: 'top 72%' } });
-  const y = $('.year', sec), o = { v: +y.dataset.year + 88 };
-  gsap.to(o, { v: +y.dataset.year, duration: 1.8, ease: 'power3.out', onUpdate: () => { y.textContent = Math.round(o.v); }, scrollTrigger: { trigger: sec, start: 'top 70%' } });
-  const shot = $('.shot', sec); if (shot) gsap.fromTo(shot, { x: () => -innerWidth }, { x: () => innerWidth * 1.1, ease: 'none', scrollTrigger: { trigger: sec, start: 'top 85%', end: 'bottom 40%', scrub: .3 } });
-});
-
-/* ---- reaction game ---- */
-{
-  const pad = $('[data-pad]'), big = $('[data-pad-big]'), sm = $('[data-pad-small]'); let st = 'idle', t0 = 0, to = 0, best = 0;
-  try { best = +localStorage.getItem('sixfold-best') || 0; } catch {}
-  const show = (s, a, b) => { st = s; pad.dataset.state = s; big.textContent = a; sm.textContent = b; };
-  if (best) sm.textContent = `Your best: ${best} ms`;
-  const hit = () => {
-    if (st === 'idle' || st === 'done') { show('wait', 'Wait', 'Not yet'); to = setTimeout(() => { show('go', 'Now!', 'Hit it'); t0 = performance.now(); }, 1200 + Math.random() * 2400); }
-    else if (st === 'wait') { clearTimeout(to); show('done', 'Too early', 'Press to try again'); }
-    else { const ms = Math.round(performance.now() - t0); if (!best || ms < best) { best = ms; try { localStorage.setItem('sixfold-best', ms); } catch {} }
-      show('done', ms + ' ms', `${ms < 200 ? 'Speed Force confirmed.' : ms < 300 ? 'Quick. He is quicker.' : 'He has already been and gone.'} Best: ${best} ms`); }
-  };
-  pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.focus({ preventScroll: true }); hit(); });
-  pad.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); hit(); } });
-}
+addEventListener('pageshow', e => { if (e.persisted) { document.body.classList.remove('out'); if (picker.open) picker.close(); } });
+addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'f' || e.metaKey || e.ctrlKey || e.altKey) return; const d = document, r = d.documentElement; if (d.fullscreenElement) d.exitFullscreen(); else if (r.requestFullscreen) r.requestFullscreen().catch(() => {}); });
 window.__films = films;
