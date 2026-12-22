@@ -1,4 +1,6 @@
 import { makeFilm, bolt, drawBolts, clamp, smooth } from './films.js';
+import { makeMoment } from './moments.js';
+import { keys } from './keys.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 800px)').matches;
 document.documentElement.classList.add('js');
@@ -8,7 +10,7 @@ const jump = el => { if (lenis) lenis.scrollTo(el, { duration: 1.4, force: true 
 /* ---- films: a sticky stage each; scroll drives picture, titles and cards ---- */
 const films = $$('.film').map(sec => {
   const f = { sec, id: sec.dataset.film, a: sec.classList.contains('film-a'), shown: 0, last: -1, bolts: [], flash: 0, struck: 0 };
-  Object.assign(f, { video: $('video', sec), plate: $('.plate', sec), fx: $('.fx', sec), t1: $('.t1', sec), t2: $('.t2', sec), cards: $$('.card', sec), bar: $('[data-bar]', sec), seq: $('[data-seq]', sec), gauge: $('[data-gauge-n]', sec), next: $('.next', sec) });
+  Object.assign(f, { video: $('video', sec), plate: $('.plate', sec), fx: $('.fx', sec), t1: $('.t1', sec), t2: $('.t2', sec), cards: $$('.card', sec), bar: $('[data-bar]', sec), seq: $('[data-seq]', sec), gauge: $('[data-gauge-n]', sec) });
   const c = $('.pic', sec); if (c) f.scene = makeFilm(f.id, c, small);
   return f;
 });
@@ -28,19 +30,18 @@ films.forEach(f => near.observe(f.sec));
 const band = (p, a, b, c, d) => smooth((p - a) / (b - a)) * (1 - smooth((p - c) / (d - c)));
 const set = (el, o, y = 0) => { el.style.opacity = o; el.style.transform = y ? `translate3d(0,${y.toFixed(1)}px,0)` : ''; el.style.visibility = o < .01 ? 'hidden' : 'visible'; };
 const strikes = { 'adam-a': [.22, .5, .8], 'adam-b': [.12, .4, .72], 'flash-a': [.55] };
-const pan = { 'superman-a': [66, 78], 'wonder-a': [75, 85], 'flash-a': [83, 87], 'arrow-a': [73, 72], 'batman-a': [73, 94], 'wonder-b': [17, 27], 'batman-b': [5, 26] }; // phones: keep the hero centred
+const pan = { 'superman-a': [66, 78], 'wonder-a': [75, 85], 'flash-a': [83, 87], 'arrow-a': [73, 72], 'batman-a': [73, 72, 65, 66, 85, 96], 'wonder-b': [17, 27], 'batman-b': [5, 26] }; // phones: keep the hero centred, stops spread evenly over the scroll
 const push = { 'wonder-b': 1.5, 'batman-b': 1.45 }; // these open tight on the eyes, then ease back to the full frame
 function paint(f, force) {
   const p = f.shown;
   if (f.ready) { const t = p * (f.video.duration - .06); if (!f.video.seeking && Math.abs(f.video.currentTime - t) > .02) f.video.currentTime = t; }
-  if (small && f.video) { const [a, b] = pan[f.id]; f.video.style.objectPosition = `${a + (b - a) * p}% 50%`; }
+  if (small && f.video) { const k = pan[f.id], q = p * (k.length - 1), i = Math.min(k.length - 2, Math.floor(q)); f.video.style.objectPosition = `${k[i] + (k[i + 1] - k[i]) * (q - i)}% 50%`; }
   if (push[f.id]) { const z = `scale(${(1 + (push[f.id] - 1) * (1 - smooth(p / .4))).toFixed(4)})`; f.video.style.transform = z; f.plate.style.transform = z; }
   if (!force && Math.abs(p - f.last) < .0004) return; f.last = p;
   if (f.a) { const o = 1 - smooth((p - .1) / .05); set(f.t1, o); set(f.t2, smooth((p - .13) / .06)); } // the first line hands over early and the second stays
   else { const o = smooth((p - .62) / .07); set(f.t1, 1 - o); set(f.t2, o); }
   const w = f.a ? [[.14, .19, .32, .37], [.42, .47, .6, .65], [.71, .76, .93, .97]] : [[.12, .17, .3, .35], [.39, .44, .57, .62], [.67, .72, .86, .9]];
   f.cards.forEach((n, i) => { const o = band(p, ...w[i]); set(n, o, (1 - o) * (p < w[i][1] ? 18 : -18)); });
-  if (f.next) set(f.next, smooth((p - .9) / .06));
   f.bar.style.transform = `scaleX(${p})`; f.seq.textContent = String(1 + Math.round(p * 191)).padStart(3, '0');
   if (f.gauge) f.gauge.textContent = (98.2 - p * 37 + Math.sin(p * 40) * .8).toFixed(1);
   (strikes[f.id] || []).forEach(m => { if (p > m && f.struck < m) strike(f, f.id === 'flash-a'); }); f.struck = p;
@@ -84,14 +85,32 @@ if (frame) {
 $$('[data-write]').forEach(w => { $$('h2, .caps', w).forEach(g => $$('i, li', g.tagName === 'UL' ? g : g).forEach((e, i) => e.style.setProperty('--i', i)));
   new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { w.classList.add('on'); o.disconnect(); } }, { threshold: .25 }).observe(w); });
 
+/* ---- the hands-on scene, the file and the reaction test ---- */
+const moment = $('.moment') && makeMoment($('.moment'), small, reduced);
+const year = $('.year'), born = +year.dataset.year;
+if (!reduced) new IntersectionObserver((e, o) => { if (!e[0].isIntersecting) return; o.disconnect(); const t0 = performance.now(), step = t => { const p = clamp((t - t0) / 1700); year.textContent = Math.round(born + (2026 - born) * Math.pow(1 - p, 4)); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }, { threshold: .4 }).observe(year);
+const pad = $('[data-pad]');
+if (pad) {
+  const big = $('[data-pad-big]'), sm = $('[data-pad-small]'); let st = 'idle', t0 = 0, timer = 0, best = 0;
+  try { best = +localStorage.getItem('sixfold-best') || 0; } catch {}
+  const show = (s, a, b) => { st = s; pad.dataset.state = s; big.textContent = a; sm.textContent = b; };
+  const hit = () => {
+    if (st === 'wait') { clearTimeout(timer); show('idle', 'Too soon', 'Even he waits for the gun. Try again'); return; }
+    if (st === 'go') { const ms = Math.round(performance.now() - t0); if (!best || ms < best) { best = ms; try { localStorage.setItem('sixfold-best', ms); } catch {} }
+      show('done', ms + ' ms', (ms < 150 ? 'Faster than a blink. Barry is worried' : ms < 230 ? 'Quick. He still had time for lunch' : ms < 320 ? 'Human. He has crossed the city twice' : 'He has already gone home') + `. Best ${best} ms`); return; }
+    show('wait', 'Wait', 'Hit it when it turns gold'); timer = setTimeout(() => requestAnimationFrame(t => { t0 = t; show('go', 'Now', ''); }), 1300 + Math.random() * 2600);
+  };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.focus({ preventScroll: true }); hit(); });
+  pad.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); hit(); } });
+}
+
 /* ---- one loop for everything ---- */
-const links = $$('.nav nav a');
+const bar = $('.nav'), links = $$('.nav nav a'), spots = links.map(a => $(a.hash));
 let last = 0;
 function loop(t) {
-  requestAnimationFrame(loop); if (lenis) lenis.raf(t); const dt = Math.min(60, t - last || 16); last = t; let here = '';
+  requestAnimationFrame(loop); if (lenis) lenis.raf(t); const dt = Math.min(60, t - last || 16); last = t;
   films.forEach(f => {
     const r = f.sec.getBoundingClientRect(); if (r.bottom < -10 || r.top > innerHeight + 10) return;
-    if (r.top <= innerHeight * .5) here = f.sec.id;
     const span = r.height - innerHeight, p = span > 10 ? clamp(-r.top / span) : .5; f.shown = reduced || Math.abs(p - f.shown) > .5 ? p : f.shown + (p - f.shown) * (1 - Math.exp(-dt / 90)); paint(f);
     if (f.scene && f.scene.ready) { size(f.scene.c); f.scene.draw(f.shown, reduced ? 0 : t); }
     if (f.bolts.length || f.flash > .01) {
@@ -99,8 +118,10 @@ function loop(t) {
       drawBolts(x, f.bolts, gold ? '#ffc84a' : '#8fa8ff', dt); f.bolts = f.bolts.filter(b => b.life > 0); f.flash *= Math.exp(-dt / 110); if (!f.bolts.length && f.flash <= .01) x.clearRect(0, 0, f.fx.width, f.fx.height);
     }
   });
-  if (!here && frame) here = $('#about').getBoundingClientRect().top < innerHeight * .5 ? 'about' : 'home';
-  if (here !== loop.here) { loop.here = here; links.forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + here)); }
+  let here = 0; spots.forEach((s, i) => { if (s.getBoundingClientRect().top <= innerHeight * .5) here = i; });
+  if (here !== loop.here) { loop.here = here; links.forEach((a, i) => a.toggleAttribute('aria-current', i === here)); }
+  bar.classList.toggle('solid', scrollY > innerHeight * .9);
+  if (moment) moment.tick(t, dt);
   if (smearTick) smearTick(t, dt); if (lensTick) lensTick(dt);
 }
 requestAnimationFrame(loop);
@@ -125,5 +146,5 @@ if (cinema) {
   cinema.addEventListener('close', () => { $('.screen', cinema).replaceChildren(); if (lenis) lenis.start(); });
 }
 addEventListener('pageshow', e => { if (e.persisted) { document.body.classList.remove('out'); if (picker.open) picker.close(); } });
-addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'f' || e.metaKey || e.ctrlKey || e.altKey) return; const d = document, r = d.documentElement; if (d.fullscreenElement) d.exitFullscreen(); else if (r.requestFullscreen) r.requestFullscreen().catch(() => {}); });
-window.__films = films;
+keys(() => !(cinema && cinema.open));
+window.__films = films; window.__moment = moment;
