@@ -12,7 +12,7 @@ const alt = { superman:['Superman seen from behind, flying over the clouds','Sup
 
 const film = (h,k,next) => { const f = h[k], A = k === 'a';
   return `<section class="film film-${k}" id="${A?'arrival':'archive'}" data-film="${h.id}-${k}" data-gauge="${h.gauge}" aria-label="${h.name}, ${A?'first':'second'} film"><div class="stage">
-  ${f.kind==='video' ? `<img class="plate" src="img/${h.id}-poster.webp" alt="${h.name}, seen from far away"><video muted playsinline preload="none" tabindex="-1" aria-hidden="true" data-src="media/${h.id}"></video>` : `<canvas class="pic" role="img" aria-label="${alt[h.id][A?0:1]}"></canvas>`}
+  ${f.kind==='video' ? `<img class="plate" src="img/${h.id}${A?'':'-b'}-poster.webp" alt="${A?h.name+', seen from far away':alt[h.id][1]}"><video muted playsinline preload="none" tabindex="-1" aria-hidden="true" data-src="media/${h.id}${A?'':'-b'}"></video>` : `<canvas class="pic" role="img" aria-label="${alt[h.id][A?0:1]}"></canvas>`}
   <canvas class="fx" aria-hidden="true"></canvas><div class="shade"></div>
   <div class="hud" aria-hidden="true">${brackets}<span class="r1">${f.feed} – ${A?'live':'archived'}</span><span class="r2">${A?`${h.gauge} <b data-gauge-n>98.2</b>%`:'Seq <b data-seq>001</b> / 192'} <i class="dot"></i></span>
     <span class="r3">${A?'Seq <b data-seq>001</b> / 192':h.brand[1]+' // Archive'}</span><span class="r5">${A?h.system:h.brand[1]+' // Playback'}</span><span class="r4">${A?'Scroll ↓':''}</span><span class="bar"><i data-bar></i></span></div>

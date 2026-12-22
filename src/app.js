@@ -8,30 +8,33 @@ const jump = el => { if (lenis) lenis.scrollTo(el, { duration: 1.4, force: true 
 /* ---- films: a sticky stage each; scroll drives picture, titles and cards ---- */
 const films = $$('.film').map(sec => {
   const f = { sec, id: sec.dataset.film, a: sec.classList.contains('film-a'), shown: 0, last: -1, bolts: [], flash: 0, struck: 0 };
-  Object.assign(f, { video: $('video', sec), fx: $('.fx', sec), t1: $('.t1', sec), t2: $('.t2', sec), cards: $$('.card', sec), bar: $('[data-bar]', sec), seq: $('[data-seq]', sec), gauge: $('[data-gauge-n]', sec), next: $('.next', sec) });
+  Object.assign(f, { video: $('video', sec), plate: $('.plate', sec), fx: $('.fx', sec), t1: $('.t1', sec), t2: $('.t2', sec), cards: $$('.card', sec), bar: $('[data-bar]', sec), seq: $('[data-seq]', sec), gauge: $('[data-gauge-n]', sec), next: $('.next', sec) });
   const c = $('.pic', sec); if (c) f.scene = makeFilm(f.id, c, small);
   return f;
 });
+const after = f => { const n = films[films.indexOf(f) + 1]; if (n) load(n); }; // the second film loads as soon as the first is in
 const load = f => {
   if (f.loaded) return; f.loaded = true;
-  if (f.scene) { f.scene.load().then(() => paint(f, true)); return; }
+  if (f.scene) { f.scene.load().then(() => { paint(f, true); after(f); }); return; }
   // the whole clip is fetched first, so seeking never waits on the network
   fetch(f.video.dataset.src + (small ? '-m.mp4' : '.mp4')).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => {
-    f.video.addEventListener('loadeddata', () => { f.ready = true; f.video.classList.add('on'); paint(f, true); }, { once: true });
+    f.video.addEventListener('loadeddata', () => { f.ready = true; f.video.classList.add('on'); paint(f, true); after(f); }, { once: true });
     f.video.src = URL.createObjectURL(b); f.video.load();
   }).catch(() => { f.loaded = false; });
 };
-const near = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && load(films.find(f => f.sec === e.target))), { rootMargin: '400% 0px' });
+const near = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && load(films.find(f => f.sec === e.target))), { rootMargin: '250% 0px' });
 films.forEach(f => near.observe(f.sec));
 
 const band = (p, a, b, c, d) => smooth((p - a) / (b - a)) * (1 - smooth((p - c) / (d - c)));
 const set = (el, o, y = 0) => { el.style.opacity = o; el.style.transform = y ? `translate3d(0,${y.toFixed(1)}px,0)` : ''; el.style.visibility = o < .01 ? 'hidden' : 'visible'; };
-const strikes = { 'adam-a': [.22, .5, .8], 'adam-b': [.12, .4, .72], 'batman-b': [.2, .62], 'flash-a': [.55] };
-const pan = { 'wonder-a': [75, 85], 'flash-a': [83, 87], 'arrow-a': [73, 72], 'batman-a': [73, 94] }; // phones: keep the hero centred
+const strikes = { 'adam-a': [.22, .5, .8], 'adam-b': [.12, .4, .72], 'flash-a': [.55] };
+const pan = { 'wonder-a': [75, 85], 'flash-a': [83, 87], 'arrow-a': [73, 72], 'batman-a': [73, 94], 'wonder-b': [17, 27], 'batman-b': [5, 26] }; // phones: keep the hero centred
+const push = { 'wonder-b': 1.5, 'batman-b': 1.45 }; // these open tight on the eyes, then ease back to the full frame
 function paint(f, force) {
   const p = f.shown;
   if (f.ready) { const t = p * (f.video.duration - .06); if (!f.video.seeking && Math.abs(f.video.currentTime - t) > .02) f.video.currentTime = t; }
   if (small && f.video) { const [a, b] = pan[f.id]; f.video.style.objectPosition = `${a + (b - a) * p}% 50%`; }
+  if (push[f.id]) { const z = `scale(${(1 + (push[f.id] - 1) * (1 - smooth(p / .4))).toFixed(4)})`; f.video.style.transform = z; f.plate.style.transform = z; }
   if (!force && Math.abs(p - f.last) < .0004) return; f.last = p;
   if (f.a) { const o = 1 - smooth((p - .1) / .05); set(f.t1, o); set(f.t2, smooth((p - .13) / .06)); } // the first line hands over early and the second stays
   else { const o = smooth((p - .62) / .07); set(f.t1, 1 - o); set(f.t2, o); }
@@ -46,7 +49,7 @@ function size(c) { const d = Math.min(devicePixelRatio || 1, small ? 1.25 : 1.5)
 function strike(f, across) {
   if (reduced) return; size(f.fx); const W = f.fx.width, H = f.fx.height;
   if (across) for (let i = 0; i < 3; i++) f.bolts.push(bolt(-20, H * (.3 + i * .16), W + 20, H * (.35 + i * .13), 1));
-  else { const x = W * (f.id === 'batman-b' ? .55 + Math.random() * .1 : .1 + Math.random() * .45); f.bolts.push(bolt(x + (Math.random() - .5) * W * .2, -10, x, H * .8, 1)); }
+  else { const x = W * (.1 + Math.random() * .45); f.bolts.push(bolt(x + (Math.random() - .5) * W * .2, -10, x, H * .8, 1)); }
   f.flash = .5; if (f.scene) f.scene.flash = 1;
 }
 

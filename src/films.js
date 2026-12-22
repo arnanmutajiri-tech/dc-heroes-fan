@@ -61,7 +61,7 @@ class Depart extends Film {
   }
 }
 
-/* A camera move over one still, with its own light, weather and sparks */
+/* A camera move over one still, with its own light and weather */
 class Still extends Film {
   async load() { const n = this.small ? 60 : 120; this.im = await img(this.o.src); this.bits = Array.from({ length: n }, () => [rnd(), rnd(), .3 + rnd() * .7, rnd() * 6.28]); this.ready = true; }
   at(p, i) { const k = this.o.cam; let j = 0; while (j < k.length - 2 && p > k[j + 1][0]) j++; return mix(k[j][i], k[j + 1][i], smooth((p - k[j][0]) / (k[j + 1][0] - k[j][0]))); }
@@ -73,9 +73,7 @@ class Still extends Film {
     if (tall) { x.fillStyle = '#050608'; x.fillRect(0, 0, W, H); }
     x.drawImage(im, ox, oy, w, h);
     if (oy > 0) { const g = x.createLinearGradient(0, oy, 0, oy + H * .2); g.addColorStop(0, '#050608'); g.addColorStop(1, 'rgba(5,6,8,0)'); x.fillStyle = g; x.fillRect(0, oy - 1, W, H * .2 + 1); } // phones: title sits above the face
-    if (o.lamp) { const a = p * Math.PI * 1.5 - .5, [lx, ly] = P(fx + Math.cos(a) * vw * .3, fy - .05 + Math.sin(a) * .1), g = x.createRadialGradient(lx, ly, 0, lx, ly, W * (tall ? .9 : .62)), d = o.lamp * (1 - .75 * smooth((p - .1) / .5)) * (1 - clamp(this.flash)); g.addColorStop(0, 'rgba(2,3,6,0)'); g.addColorStop(1, `rgba(2,3,6,${clamp(d)})`); x.fillStyle = g; x.fillRect(0, 0, W, H); }
     if (o.eyes) { const g = smooth((p - .3) / .25) * (.9 + .1 * Math.sin(t / 45) * Math.sin(t / 130)) + this.flash * .25, u = h / 1440; if (g > 0) this.add(() => o.eyes.forEach(([a, b]) => { const [px, py] = P(a, b), z = 1 + smooth((p - .7) / .3) * .7; this.glow(px, py, 190 * u * z, o.eye, Math.min(1, g * .75)); this.glow(px, py, 44 * u * z, '235,244,255', Math.min(1, g)); x.save(); x.translate(px, py); x.scale(1, .16); this.glow(0, 0, 330 * u * z, o.eye, Math.min(1, g * .8)); x.restore(); })); }
-    if (o.spark) { const g = smooth((p - .45) / .5), f = .85 + .15 * Math.sin(t / 60) * Math.sin(t / 170), [px, py] = P(...o.spark); this.add(() => { this.glow(px, py, H * (.12 + g * 1.25), '255,190,90', (.35 + .55 * g) * f); this.glow(px, py, H * (.04 + g * .42), '255,246,220', g); x.save(); x.translate(px, py); x.scale(1, .05); this.glow(0, 0, W * .75 * g, '255,220,150', g); x.restore(); }); }
     if (o.release && p > .84) { const q = smooth((p - .84) / .1), [px, py] = P(...o.release); this.add(() => { const l = W * q, g = x.createLinearGradient(px - l, 0, px + W * .05, 0); g.addColorStop(0, 'rgba(120,255,170,0)'); g.addColorStop(1, `rgba(220,255,230,${.9 * (1 - smooth((p - .94) / .06) * .6)})`); x.fillStyle = g; x.fillRect(px - l, py - H * .002, l + W * .05, H * .004); this.glow(px, py, H * .22 * q, '150,255,190', .8 * q); }); }
     const B = o.bits, S = H / 900; if (B) this.add(() => this.bits.forEach(([a, b, z, r]) => {
       if (B === 'rain') { const yy = ((b + t / 520 * z + p * 1.5) % 1) * 1.2 - .1, xx = (a + yy * .06) % 1; x.strokeStyle = `rgba(170,200,225,${.2 * z})`; x.lineWidth = 1.1 * S; x.beginPath(); x.moveTo(xx * W, yy * H); x.lineTo(xx * W + 3 * S, yy * H + 46 * z * S); x.stroke(); }
@@ -88,8 +86,6 @@ const films = {
   'superman-b': (c, s) => new Depart(c, s, {}),
   'adam-a': (c, s) => new Approach(c, s, { name: 'adam', head: [1053, 188], grow: [4.4, 4.2], back: '150,160,255', puffs: ['120,96,76', '92,80,92', '164,130,98'] }),
   'adam-b': (c, s) => new Still(c, s, { src: 'img/adam-hood.webp', spot: [.44, .4], bits: 'dust', eye: '110,160,255', eyes: [[.3808, .2622], [.315, .2474]], cam: [[0, .36, .42, 1], [.55, .35, .3, .8], [1, .348, .26, .5]] }),
-  'wonder-b': (c, s) => new Still(c, s, { src: 'img/wonder-b.webp', spot: [.42, .46], bits: 'ember', spark: [.262, .592], cam: [[0, .262, .27, .46], [.3, .262, .33, .54], [.75, .262, .55, .74], [1, .262, .52, .98]] }),
-  'batman-b': (c, s) => new Still(c, s, { src: 'img/batman-b.webp', spot: [.22, .42], bits: 'rain', lamp: 1.25, cam: [[0, .17, .5, .98], [.5, .17, .42, .8], [1, .172, .42, .56]] }),
   'arrow-b': (c, s) => new Still(c, s, { src: 'img/arrow-b.webp', spot: [.42, .46], bits: 'rain', release: [.055, .37], cam: [[0, .345, .32, .5], [.35, .345, .33, .44], [.78, .16, .38, .46], [1, .2, .4, .94]] })
 };
 export const makeFilm = (id, c, small) => films[id](c, small);
