@@ -143,3 +143,9 @@ dl{margin:2.4rem 0 0}dl div{display:flex;justify-content:space-between;gap:1.5re
  .slats{flex-direction:column;padding-top:var(--nav)}.slat{border:0;border-bottom:1px solid #000}.slat img{width:100%;height:auto;top:50%;left:0;transform:translateY(-32%)}.slat>span{left:auto;right:1.2rem;bottom:1rem}.slat>b{bottom:.7rem}
 }
 @media (prefers-reduced-motion:reduce){:root{--lead:0px}.chapter{margin-top:0}.gate,.pass{height:100svh}.chapter:not(.flash)>.film-a{height:100svh}.moment{height:100svh}.js .gate-head>*{transition:none}.film{height:100svh}body,.roster[open]{animation:none}.js [data-write] *{transition:none!important}.film .card:nth-child(1){opacity:1!important;visibility:visible!important}}
+
+/* fingers: small buttons keep their look but get a full-size touch area, and the smallest print grows a little */
+@media (pointer:coarse){
+  .nav .go,.play,.roster>.go{position:relative;touch-action:manipulation}.roster>.go{position:absolute}
+  .nav .go::after,.play::after,.roster>.go::after{content:"";position:absolute;inset:-10px -6px}
+}

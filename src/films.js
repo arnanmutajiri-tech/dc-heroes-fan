@@ -1,6 +1,14 @@
 /* Films drawn in code: moving clouds and cut-outs, camera moves over stills, and lightning. */
 const img = s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = s; });
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = v => (v = clamp(v), v * v * (3 - 2 * v)), mix = (a, b, t) => a + (b - a) * t;
+/* iPhones only fetch a scroll-driven film once it has been played: start it muted, pause at once.
+   In Low Power Mode that has to wait for the first touch. */
+export function prime(v) {
+  if (!matchMedia('(pointer: coarse)').matches) return;
+  v.muted = true; v.playsInline = true;
+  const go = () => Promise.resolve(v.play()).then(() => v.pause());
+  go().catch(() => addEventListener('touchend', () => { if (v.src) go().catch(() => {}); }, { once: true, passive: true }));
+}
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 function puff(rgb) { // soft cloud sprite built from overlapping blobs
@@ -32,7 +40,7 @@ class Approach extends Film {
   async load() { const o = this.o, n = this.small ? 9 : 16; this.cl = Array.from({ length: n }, (_, i) => ({ a: rnd() * 6.28, r: .35 + rnd() * .8, z: i / n, s: .7 + rnd() * .7, k: i % 3 }));
     [this.bg, this.fig] = await Promise.all([img(`img/${o.name}-bg.webp`), img(`img/${o.name}-figure.webp`)]); this.sprites = o.puffs.map(puff); this.ready = true;
     fetch(`media/${o.name}${this.small ? '-m' : ''}.mp4`).then(r => r.ok ? r.blob() : Promise.reject()).then(b => { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
-      v.addEventListener('loadeddata', () => { this.vid = v; }, { once: true }); v.src = URL.createObjectURL(b); v.load(); this.keep = v; }).catch(() => {}); }
+      v.addEventListener('loadeddata', () => { this.vid = v; }, { once: true }); v.src = URL.createObjectURL(b); v.load(); prime(v); this.keep = v; }).catch(() => {}); }
   draw(p, t) {
     const { c, x, o } = this, W = c.width, H = c.height, tall = W < H; if (!W) return;
     if (this.vid && !this.vid.seeking) { const q = p * (this.vid.duration - .06); if (Math.abs(this.vid.currentTime - q) > .02) this.vid.currentTime = q; }

@@ -1,4 +1,4 @@
-import { makeFilm, bolt, drawBolts, clamp, smooth } from './films.js';
+import { prime, makeFilm, bolt, drawBolts, clamp, smooth } from './films.js';
 import { makeMoment } from './moments.js';
 import { keys } from './keys.js';
 import { Pass, gatePass } from './pass.js';
@@ -29,7 +29,7 @@ const load = f => {
   // the whole clip is fetched first, so seeking never waits on the network
   const stop = f.stop = new AbortController();
   fetch(f.video.dataset.src + (small ? '-m.mp4' : '.mp4'), { signal: stop.signal }).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => {
-    if (stop.signal.aborted) return; f.video.onloadeddata = () => { f.ready = true; f.video.classList.add('on'); paint(f, true); }; f.video.src = f.url = URL.createObjectURL(b); f.video.load();
+    if (stop.signal.aborted) return; f.video.onloadeddata = () => { f.ready = true; f.video.classList.add('on'); paint(f, true); }; f.video.src = f.url = URL.createObjectURL(b); f.video.load(); prime(f.video);
   }).catch(() => { if (f.stop === stop) f.loaded = false; });
 };
 const drop = f => { // far behind or far ahead: hand the memory back

@@ -4,7 +4,7 @@
      picture is downloaded again and an unchanged one never is.
    - Films, comics and other big files: saved once the visitor has opened them. */
 var NAME = 'arnan';
-var VERSION = '4b8fbc6c08';
+var VERSION = '70c6d9b752';
 var CLEAN = true;
 var OLD = ['ag-core-', 'ag-comics-', 'f1-core-', 'f1-video-'];
 // path: [fingerprint, group]  c = pages, code, fonts  p = pictures  d = documents  x = big files
@@ -22,6 +22,10 @@ var FILES = {
 "img/adam-cut.webp": ["f631aac7c9","p"],
 "img/adam-figure.webp": ["f6471ddd39","p"],
 "img/adam-hood.webp": ["06b47b1329","p"],
+"img/app/apple-touch-icon.png": ["2acc26f93e","p"],
+"img/app/icon-192.png": ["46f0c12f20","p"],
+"img/app/icon-512.png": ["62be4060a2","p"],
+"img/app/icon-maskable-512.png": ["9817a8e4e2","p"],
 "img/arrow-b.webp": ["6bdb051b48","p"],
 "img/arrow-on.webp": ["62b50eeaa6","p"],
 "img/arrow-poster.webp": ["a6893bfdb9","p"],
@@ -45,9 +49,10 @@ var FILES = {
 "img/superman-poster.webp": ["5216a0835f","p"],
 "img/wonder-b-poster.webp": ["a6f03ad28c","p"],
 "img/wonder-poster.webp": ["948c08d4db","p"],
-"index.html": ["dccda17c7c","c"],
-"js/app.js": ["140535ffe7","c"],
+"index.html": ["2e9f6ebb99","c"],
+"js/app.js": ["7d50ba72a6","c"],
 "js/pwa.js": ["64fbb67f6d","c"],
+"manifest.webmanifest": ["ba5774536d","c"],
 "media/adam-m.mp4": ["e88f32c064","x"],
 "media/adam.mp4": ["776af28068","x"],
 "media/arrow-m.mp4": ["9cf59ca322","x"],
@@ -64,7 +69,7 @@ var FILES = {
 "media/wonder-b.mp4": ["a5699c76f9","x"],
 "media/wonder-m.mp4": ["4c66592767","x"],
 "media/wonder.mp4": ["6a2cd6f225","x"],
-"style.css": ["dddd8f8af9","c"],
+"style.css": ["ae8aba774c","c"],
 "superman.html": ["b96a74458a","c"],
 "vendor/lenis.min.js": ["68d061916e","c"],
 "wonder.html": ["a7dddc2fdd","c"]

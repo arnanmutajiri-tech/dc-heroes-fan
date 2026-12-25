@@ -66,6 +66,12 @@ writeFileSync('site/index.html', `<!doctype html>
 <title>SIXFOLD | Six heroes, six scroll films</title>
 <meta name="description" content="SIXFOLD is a fan-made set of scroll films for Superman, Wonder Woman, The Flash, Green Arrow, Batman and Black Adam.">
 <meta name="theme-color" content="#050506"><link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SIXFOLD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=${css}">
 </head>
