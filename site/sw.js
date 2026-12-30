@@ -4,16 +4,16 @@
      picture is downloaded again and an unchanged one never is.
    - Films, comics and other big files: saved once the visitor has opened them. */
 var NAME = 'arnan';
-var VERSION = '21f78f134b';
+var VERSION = '79a96d6854';
 var CLEAN = true;
 var OLD = ['ag-core-', 'ag-comics-', 'f1-core-', 'f1-video-'];
 // path: [fingerprint, group]  c = pages, code, fonts  p = pictures  d = documents  x = big files
 var FILES = {
-"adam.html": ["65e7096c26","c"],
-"arrow.html": ["8137594543","c"],
-"batman.html": ["3ed0a25760","c"],
+"adam.html": ["30608d752c","c"],
+"arrow.html": ["57a3033269","c"],
+"batman.html": ["ec71b25838","c"],
 "favicon.svg": ["4117e144a1","c"],
-"flash.html": ["653e3c9f21","c"],
+"flash.html": ["a80982f936","c"],
 "fonts/hud.woff2": ["2d46bd159b","c"],
 "fonts/light.woff2": ["6f32da94d4","c"],
 "fonts/serif.woff2": ["5a51946dff","c"],
@@ -49,11 +49,11 @@ var FILES = {
 "img/superman-poster.webp": ["5216a0835f","p"],
 "img/wonder-b-poster.webp": ["a6f03ad28c","p"],
 "img/wonder-poster.webp": ["948c08d4db","p"],
-"index.html": ["f00cbd6a39","c"],
+"index.html": ["48d8d36005","c"],
 "js/app.js": ["266c24416c","c"],
-"js/pwa.js": ["64fbb67f6d","c"],
-"js/tv.css": ["2d794c6505","c"],
-"js/tv.js": ["f8b40b9941","c"],
+"js/pwa.js": ["01c212de24","c"],
+"js/tv.css": ["30c627b0e7","c"],
+"js/tv.js": ["9a441328f5","c"],
 "manifest.webmanifest": ["ba5774536d","c"],
 "media/adam-m.mp4": ["e88f32c064","x"],
 "media/adam.mp4": ["776af28068","x"],
@@ -72,9 +72,9 @@ var FILES = {
 "media/wonder-m.mp4": ["4c66592767","x"],
 "media/wonder.mp4": ["6a2cd6f225","x"],
 "style.css": ["ae8aba774c","c"],
-"superman.html": ["a37ac52f7d","c"],
+"superman.html": ["d27b696b30","c"],
 "vendor/lenis.min.js": ["b295e358fb","c"],
-"wonder.html": ["32d3bc0397","c"]
+"wonder.html": ["2b2668a50d","c"]
 };
 
 var STORE = NAME + '-offline';
@@ -125,10 +125,12 @@ function saveAll(list) {
 }
 function group(g) { return Object.keys(FILES).filter(function (p) { return FILES[p][1] === g; }); }
 
-// Phone and computer versions of one picture or film: name-m, name-s and name.
+// Phone, TV and computer versions of one picture or film: name-m or name-s, name-t and name. small: true, false or 'tv'.
 function forScreen(list, small) {
   return list.filter(function (p) {
-    var m = /^(.*?)(-m)?(\.\w+)$/.exec(p);
+    var m = /^(.*?)(-m|-t)?(\.\w+)$/.exec(p);
+    if (m[2] === '-t' && (FILES[m[1] + m[3]] || FILES[m[1] + '-m' + m[3]])) return small === 'tv';
+    if (small === 'tv' && FILES[m[1] + '-t' + m[3]]) return false;
     if (m[2]) return small || !FILES[m[1] + m[3]];
     return !small || !(FILES[m[1] + '-m' + m[3]] || FILES[m[1] + '-s' + m[3]]);
   });
@@ -208,8 +210,8 @@ function fresh(req, p, page) {
 // A picture that was never saved: another size of it, or an empty one instead of a broken icon.
 function standIn(p, req) {
   if (req.destination !== 'image') return Response.error();
-  var m = /^(.*?)(-m|-s|-hd)?(\.\w+)$/.exec(p || ''), tries = [];
-  if (m) ['', '-hd', '-m', '-s'].forEach(function (s) { var q = m[1] + s + m[3]; if (q !== p && FILES[q]) tries.push(q); });
+  var m = /^(.*?)(-m|-s|-t|-hd)?(\.\w+)$/.exec(p || ''), tries = [];
+  if (m) ['', '-hd', '-t', '-m', '-s'].forEach(function (s) { var q = m[1] + s + m[3]; if (q !== p && FILES[q]) tries.push(q); });
   return tries.reduce(function (w, q) { return w.then(function (hit) { return hit || saved(q); }); }, Promise.resolve())
     .then(function (hit) {
       return hit || new Response('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>', { headers: { 'Content-Type': 'image/svg+xml' } });
