@@ -4,7 +4,7 @@ import { keys } from './keys.js';
 import { Pass, gatePass } from './pass.js';
 import { entrance } from './home.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 800px)').matches;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 800px)').matches || document.documentElement.classList.contains('tv'); // a TV gets the light films too
 document.documentElement.classList.add('js');
 const lenis = reduced ? null : new Lenis({ lerp: .1 });
 if (reduced) document.documentElement.classList.add('still');
